@@ -3,7 +3,7 @@ import { cacheLife, cacheTag } from "next/cache";
 import { connection } from "next/server";
 
 import { db } from "@/db/client";
-import { kit, kitManual, kitPaintGuide, kitPaintRequirement, kitResearch, researchJob } from "@/db/schema";
+import { kit, kitManual, kitPaintGuide, kitPaintRequirement } from "@/db/schema";
 import type { KitCategory, KitStatus } from "@/domain/kit";
 
 /**
@@ -213,13 +213,8 @@ export async function updateKitStatus(id: number, from: KitStatus, to: KitStatus
  *
  * Not a transaction, because Neon's HTTP driver has none (see
  * `scripts/migrate.mts`). The order is chosen so a failure part-way is as
- * recoverable as possible: requirements (re-derivable by re-extracting), then
+ * recoverable as possible: requirements and paint guides (re-derivable by re-extracting), then
  * manuals (the row, whose blob the caller then drops), then the kit itself.
- *
- * `kit_research` and `research_job` joined that list in Phase 7 — the commit
- * that started writing them, exactly as the note here used to demand. They go
- * in that order because `kit_research.job_id` references `research_job(id)`
- * NOT NULL, so the job cannot go first.
  *
  * `build_log_entry` (and `build_photo` behind it) still reference `kit` and
  * are deliberately *not* handled here: nothing writes them yet. Phase 8 needs
@@ -240,8 +235,6 @@ export async function deleteKit(
   if (target.length === 0) return null;
 
   await db.delete(kitPaintRequirement).where(eq(kitPaintRequirement.kitId, id));
-  await db.delete(kitResearch).where(eq(kitResearch.kitId, id));
-  await db.delete(researchJob).where(eq(researchJob.kitId, id));
   await db.delete(kitPaintGuide).where(eq(kitPaintGuide.kitId, id));
   const removedManuals = await db
     .delete(kitManual)

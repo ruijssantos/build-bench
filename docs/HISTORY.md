@@ -1199,7 +1199,8 @@ The owner wasn't using the Upgrades panel, and had been keeping a hand-made docu
 instead: the manual's parts regrouped by paint. The panel now makes that (`PLAN.md` §5.5), and
 the aftermarket search that ran on every added kit is gone with the panel that showed it.
 
-- `research_job` and `kit_research` were left in place. Dropping them deletes paid-for results.
+- `research_job` and `kit_research`, and the results in them, were dropped in `0011` once the
+  owner confirmed they weren't wanted.
 - Testing this end to end showed that `/api/kits/extract` expired its cache tags with
   `revalidateTag(tag, "max")`, which serves the stale copy once more. The client refreshes once,
   so a finished paint list could fail to appear until the next visit. It's `{ expire: 0 }` now.

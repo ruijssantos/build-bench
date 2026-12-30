@@ -290,29 +290,6 @@ kit_manual                         -- user-uploaded, §4.3 — never auto-downlo
   paints_extracted_at timestamptz NULL
   uploaded_at     timestamptz
 
-research_job                       -- retired with kit_research (§5), kept for its data
-  id              uuid PK
-  kit_id          integer NULL FK
-  query           text
-  stage           text             -- resolve | investigate | extract | done | failed
-  stage_status    jsonb            -- per-stage: ok / error / duration_ms / tokens
-  partial         jsonb            -- accumulated result between stages
-  error           text
-  started_at, updated_at timestamptz
-
-kit_research                       -- the finished, cached result
-  id              serial PK
-  kit_id          integer NULL FK
-  job_id          uuid FK research_job
-  difficulty      text             -- beginner | intermediate | advanced
-  difficulty_note text
-  fit_issues      jsonb            -- [{issue, severity, source_url, confidence}]
-  tips            jsonb            -- [{tip, category, source_url, confidence}]
-  sources         jsonb
-  model_used      text
-  input_tokens, output_tokens integer
-  researched_at   timestamptz
-
 kit_paint_requirement              -- the manual's paint callouts
   id              serial PK
   kit_id          integer FK
@@ -727,7 +704,7 @@ manual row. The expensive path exists and costs what it costs — it just has to
 > **Retired.** This pipeline first found difficulty, fit issues and tips, then (`0009`) the
 > aftermarket parts made for a kit, on every add. The owner used neither for long, and paint
 > sessions (§5.5) took its place on the kit page. Only stage A, the kit search, still runs.
-> `research_job` and `kit_research` remain in the schema with their data, unread. Read the rest
+> `research_job` and `kit_research` were dropped with their data in `0011`. Read the rest
 > of §5.1–5.4 as history; the API notes in §5.2 still hold for the calls that remain.
 
 Three findings shaped this:
@@ -1261,6 +1238,7 @@ journal is merged by hand, check the ordering.
 | `0008_dismiss_paint_requirement` | `kit_paint_requirement.dismissed_at` | Dismissing an unresolved callout |
 | `0009_upgrades_replace_research` | **deletes every research row and job**; drops `kit_research`'s difficulty, fit-issue, tip and token columns; adds `kit_research.upgrades`/`usage`, `research_job.usage` | Kit upgrades |
 | `0010_paint_guides` | `kit_paint_guide` | Paint sessions — and removing any kit or manual, which clears it |
+| `0011_drop_research` | **drops `kit_research` and `research_job`**, and every upgrades result in them | Upgrades removal. The version before it reads both, so migrate and deploy together |
 
 **Phase 5 added no migration** — `paint_brand` and `paint_equivalent` have existed since
 `0000_init` and were simply empty. What it needs instead is exactly step 5.5 above: a re-seed,
