@@ -1087,15 +1087,78 @@
   border-top: 1px solid var(--line);
 }
 
+/* A closed session is a row in a list; the rules between them are the list. */
 .session {
-  margin-top: 22px;
+  border-bottom: 1px solid var(--line);
+}
+
+.sessionHead {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: var(--control-h);
+  padding: 10px 0;
+  cursor: pointer;
+  list-style: none;
+}
+
+.sessionHead::-webkit-details-marker {
+  display: none;
+}
+
+.sessionHeadText {
+  flex: 1;
+  min-width: 0;
 }
 
 .sessionTitle {
-  margin: 0 0 8px;
+  margin: 0;
   font-size: var(--text-md);
   font-weight: 700;
   color: var(--ink);
+}
+
+.sessionSummary {
+  display: block;
+  margin-top: 2px;
+  font-size: var(--text-xs);
+  color: var(--muted);
+}
+
+.sessionChevron {
+  flex: none;
+  color: var(--icon-idle);
+  transition: transform var(--dur-base) var(--ease-out);
+}
+
+.session[open] .sessionChevron {
+  transform: rotate(180deg);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .sessionHead:hover .sessionTitle {
+    color: var(--accent);
+  }
+}
+
+.sessionHead:active .sessionTitle {
+  color: var(--accent);
+}
+
+.sessionBody {
+  padding: 2px 0 14px;
+}
+
+.sessionBody tbody tr:last-child td {
+  border-bottom: none;
+}
+
+.sessionBenchLink {
+  display: inline-block;
+  padding: 10px 0;
+  font-size: var(--text-sm);
+  font-weight: 600;
+  text-decoration: none;
 }
 
 /* Also the colour cell of the Small colours table, at the table's own size. */
@@ -1103,18 +1166,6 @@
   display: inline-flex;
   align-items: baseline;
   gap: 7px;
-  color: inherit;
-  text-decoration: none;
-}
-
-@media (hover: hover) and (pointer: fine) {
-  a.sessionPaint:hover {
-    color: var(--accent);
-  }
-}
-
-a.sessionPaint:active {
-  color: var(--accent);
 }
 
 .sessionPrintedAs {

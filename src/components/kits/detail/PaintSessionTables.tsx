@@ -1,9 +1,11 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 
+import { ChevronDownIcon } from "@/components/icons";
 import styles from "@/components/kits/Kits.module.css";
 import {
   coverageLabel,
+  coverageSummary,
   describeSession,
   splitPartNumbers,
   splitSmallColours,
@@ -12,7 +14,8 @@ import {
 } from "@/domain/paint-sessions";
 
 /** A guide as tables: one per colour, then mixes, the small colours in a
- * single sitting, and what stays bare metal. */
+ * single sitting, and what stays bare metal. All closed to begin with: a full
+ * guide is several screens long, and only one colour is in the cup at a time. */
 export function PaintSessionTables({ guide }: { guide: PaintGuide }) {
   const { main, small } = splitSmallColours(guide.sessions);
 
@@ -22,7 +25,9 @@ export function PaintSessionTables({ guide }: { guide: PaintGuide }) {
         <SessionTable
           key={session.paintCode ?? session.label}
           heading={<SessionHeading session={session} />}
+          summary={coverageSummary(session.rows)}
           note={session.note}
+          paintCode={session.paintCode}
           columns={["Part", "Step", "Coverage", "Then brush"]}
           rows={session.rows.map((row) => [
             <PartText key="part" part={row.part} />,
@@ -36,6 +41,7 @@ export function PaintSessionTables({ guide }: { guide: PaintGuide }) {
       {guide.mixes.length > 0 ? (
         <SessionTable
           heading="Mixes"
+          summary={[...new Set(guide.mixes.map((row) => row.mix))].join(", ")}
           columns={["Mix", "Part", "Step", "Coverage"]}
           layout={styles.sessionTableMix}
           rows={guide.mixes.map((row) => [
@@ -50,6 +56,7 @@ export function PaintSessionTables({ guide }: { guide: PaintGuide }) {
       {small.length > 0 ? (
         <SessionTable
           heading="Small colours"
+          summary={small.map((session) => session.paintCode ?? session.label).join(", ")}
           note="Brush these in one sitting."
           columns={["Colour", "Part", "Step"]}
           layout={styles.sessionTableSmall}
@@ -77,6 +84,7 @@ export function PaintSessionTables({ guide }: { guide: PaintGuide }) {
       {guide.bareMetal.length > 0 ? (
         <SessionTable
           heading="Bare metal: don’t paint"
+          summary={guide.bareMetal.length === 1 ? "1 entry" : `${guide.bareMetal.length} entries`}
           columns={["Part", "Step"]}
           layout={styles.sessionTableBare}
           rows={guide.bareMetal.map((row) => [<PartText key="part" part={row.part} />, row.step])}
@@ -86,70 +94,78 @@ export function PaintSessionTables({ guide }: { guide: PaintGuide }) {
   );
 }
 
+/** One collapsible table. A native `<details>`, so it needs no client code and
+ * stays open across the panel's refreshes. */
 function SessionTable({
   heading,
+  summary,
   note,
+  paintCode,
   columns,
   rows,
   layout,
 }: {
   heading: ReactNode;
+  /** What's inside, readable while it's closed. */
+  summary: string;
   note?: string | null;
+  paintCode?: string | null;
   columns: string[];
   rows: ReactNode[][];
   layout?: string;
 }) {
   return (
-    <div className={styles.session}>
-      <h3 className={styles.sessionTitle}>{heading}</h3>
-      {note ? <p className={styles.sessionNote}>{note}</p> : null}
-      <table className={`${styles.sessionTable} ${layout ?? ""}`}>
-        <thead>
-          <tr>
-            {columns.map((column) => (
-              <th key={column} scope="col">
-                {column}
-              </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map((cells, i) => (
-            <tr key={i}>
-              {cells.map((cell, j) => (
-                <td key={columns[j]}>{cell ?? "—"}</td>
+    <details className={styles.session}>
+      <summary className={styles.sessionHead}>
+        <span className={styles.sessionHeadText}>
+          <h3 className={styles.sessionTitle}>{heading}</h3>
+          <span className={styles.sessionSummary}>{summary}</span>
+        </span>
+        <ChevronDownIcon size={16} className={styles.sessionChevron} aria-hidden="true" />
+      </summary>
+      <div className={styles.sessionBody}>
+        {note ? <p className={styles.sessionNote}>{note}</p> : null}
+        <table className={`${styles.sessionTable} ${layout ?? ""}`}>
+          <thead>
+            <tr>
+              {columns.map((column) => (
+                <th key={column} scope="col">
+                  {column}
+                </th>
               ))}
             </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
+          </thead>
+          <tbody>
+            {rows.map((cells, i) => (
+              <tr key={i}>
+                {cells.map((cell, j) => (
+                  <td key={columns[j]}>{cell ?? "—"}</td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        {paintCode ? (
+          <Link className={styles.sessionBenchLink} href={`/thinner?code=${encodeURIComponent(paintCode)}`}>
+            Thin {paintCode} on the Thinner bench
+          </Link>
+        ) : null}
+      </div>
+    </details>
   );
 }
 
-/** The bottle to load, linking to its ratio on the Thinner bench as every
- * other paint on this page does. */
+/** The bottle to load. Not a link — it sits in the row you tap to open. */
 function SessionHeading({ session }: { session: PaintSession }) {
   const { title, hex, printedAs } = describeSession(session);
-  const body = (
-    <>
+  return (
+    <span className={styles.sessionPaint}>
       <span className={styles.paintDot} style={{ background: hex }} aria-hidden="true" />
       <span>
         {title}
         {printedAs ? <span className={styles.sessionPrintedAs}> printed as {printedAs}</span> : null}
       </span>
-    </>
-  );
-  return session.paintCode ? (
-    <Link
-      className={styles.sessionPaint}
-      href={`/thinner?code=${encodeURIComponent(session.paintCode)}`}
-      title="Open on the Thinner bench"
-    >
-      {body}
-    </Link>
-  ) : (
-    <span className={styles.sessionPaint}>{body}</span>
+    </span>
   );
 }
 

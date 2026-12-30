@@ -865,7 +865,7 @@ A manual is ordered by assembly step, so one colour is scattered over a dozen of
 bench you load a colour once and want every part that takes it. The kit page's **Paint
 sessions** panel is the manual regrouped that way: a table per paint — part, step, coverage
 (full, base, inside, detail), then brush — followed by mixes, the detail-only colours gathered
-into one brush sitting, and what stays bare metal.
+into one brush sitting, and what stays bare metal. Each is collapsed until tapped.
 
 - **A second call, not more fields on extraction.** The paint list reads five pages (§4.3)
   because the chart is all it needs. This needs every assembly step, so it always reads the
