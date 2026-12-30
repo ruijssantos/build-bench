@@ -3,18 +3,13 @@ import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
 import { revalidateTag } from "next/cache";
 import { NextResponse, type NextRequest } from "next/server";
 
-import {
-  findKitManualById,
-  markManualPaintsExtracted,
-  setManualPageCount,
-} from "@/db/repositories/kit-manuals";
+import { findKitManualById, markManualPaintsExtracted } from "@/db/repositories/kit-manuals";
 import { KIT_REQUIREMENTS_TAG, replaceManualPaintRequirements } from "@/db/repositories/kit-paint-requirements";
 import { kitTag } from "@/db/repositories/kits";
-import { DEFAULT_EXTRACT_PAGES, MAX_MANUAL_UPLOAD_BYTES } from "@/domain/kit-manual";
+import { DEFAULT_EXTRACT_PAGES } from "@/domain/kit-manual";
 import { normalizeExtractedPaints, PaintExtractionResultSchema } from "@/domain/kit-paint-extraction";
 import { describeAnthropicError, logAnthropicError } from "@/lib/anthropic-errors";
-import { readCapped, safeFetch } from "@/lib/box-art";
-import { firstPages } from "@/lib/pdf-pages";
+import { loadManualPdf } from "@/lib/manual-pdf";
 
 /**
  * Paint extraction — docs/PLAN.md §6 Phase 4a, §4.3, §5.2.
@@ -51,8 +46,6 @@ import { firstPages } from "@/lib/pdf-pages";
 export const maxDuration = 300;
 
 const MAX_RESUMES = 3;
-
-const FETCH_TIMEOUT_MS = 20_000;
 
 const SYSTEM_PROMPT = `You extract every paint callout from a scale-model kit's instruction manual, for a hobbyist app that checks them against the paints already on a shelf and against Tamiya's own catalogue specifically — a Tamiya code resolves directly; any other brand's code has to be looked up separately and often can't be.
 
@@ -108,36 +101,8 @@ export async function POST(request: NextRequest) {
     return jsonError("That manual is no longer on this kit.");
   }
 
-  if (manual.sizeBytes && manual.sizeBytes > MAX_MANUAL_UPLOAD_BYTES) {
-    return jsonError(
-      `This manual is ${(manual.sizeBytes / (1024 * 1024)).toFixed(1)} MB, over the ${MAX_MANUAL_UPLOAD_BYTES / (1024 * 1024)} MB storage limit — it shouldn't be possible to have uploaded it. Re-upload it and try again.`,
-    );
-  }
-
   if (!process.env.ANTHROPIC_API_KEY) {
     return jsonError("Paint extraction isn't set up yet — ANTHROPIC_API_KEY is missing.");
-  }
-
-  const fetched = await safeFetch(manual.blobUrl, "application/pdf", FETCH_TIMEOUT_MS);
-  if (!fetched) {
-    return jsonError("Couldn't reach the stored manual — try again.");
-  }
-  // Checked before the body is read, the same as every other `safeFetch`
-  // caller in `box-art.ts`: `safeFetch` hands back whatever the host answered,
-  // status and all. Without this, a 404 or 403 from Blob (a deleted object, a
-  // store that lost its token) would have its HTML error page base64'd and
-  // posted to the model as `application/pdf` — burning a paid Opus call to
-  // learn nothing, and reporting the generic failure rather than the real one.
-  if (!fetched.response.ok) {
-    await fetched.response.body?.cancel();
-    console.error(`[extract] manual fetch failed: HTTP ${fetched.response.status} for manual ${manual.id}`);
-    return jsonError(
-      `Couldn't read the stored manual — storage answered HTTP ${fetched.response.status}. If it was removed, re-upload it.`,
-    );
-  }
-  const bytes = await readCapped(fetched.response, MAX_MANUAL_UPLOAD_BYTES);
-  if (!bytes) {
-    return jsonError("Couldn't read the stored manual — try again.");
   }
 
   // The cost control, and the reason this route is affordable at all: every
@@ -146,16 +111,9 @@ export async function POST(request: NextRequest) {
   // says anything. `DEFAULT_EXTRACT_PAGES` is where the paint chart lives; the
   // assembly steps after it re-use codes the chart already named. See
   // `src/domain/kit-manual.ts` for the rule and its exceptions.
-  const trimmed = await firstPages(bytes, readEverything ? Number.MAX_SAFE_INTEGER : DEFAULT_EXTRACT_PAGES);
-  if (!trimmed) {
-    return jsonError("That file couldn't be read as a PDF — it may be password-protected or damaged.");
-  }
-  // Recorded whether or not it changed, so the row knows how long the manual
-  // is and the UI can say "the first 5 of 24" instead of leaving the window
-  // invisible.
-  if (trimmed.totalPages !== manual.pageCount) {
-    await setManualPageCount(manualId as number, kitId as number, trimmed.totalPages);
-  }
+  const loaded = await loadManualPdf(manual, readEverything ? Number.MAX_SAFE_INTEGER : DEFAULT_EXTRACT_PAGES);
+  if (!loaded.ok) return jsonError(loaded.error);
+  const trimmed = loaded.pdf;
 
   const client = new Anthropic();
 
@@ -239,10 +197,12 @@ export async function POST(request: NextRequest) {
     // `updateTag` throws there by design (it exists for read-your-own-writes
     // inside a Server Action). That throw would land in this function's own
     // catch below — so every *successful* extraction reported failure while
-    // the caches went stale. `"max"` expires immediately, which is what a
-    // just-written paint list needs.
-    revalidateTag(kitTag(kitId as number), "max");
-    revalidateTag(KIT_REQUIREMENTS_TAG, "max");
+    // the caches went stale. `expire: 0` rather than
+    // `"max"`, which serves the old copy once more while it refetches: the
+    // client refreshes exactly once after this, so that once was the paint
+    // list not appearing.
+    revalidateTag(kitTag(kitId as number), { expire: 0 });
+    revalidateTag(KIT_REQUIREMENTS_TAG, { expire: 0 });
 
     return NextResponse.json<ExtractResponse>({
       ok: true,

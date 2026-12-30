@@ -18,29 +18,27 @@ import { DetailsPanel } from "./DetailsPanel";
 import { IdentityPanel } from "./IdentityPanel";
 import { ManualsPanel } from "./ManualsPanel";
 import { ManualsSkeleton } from "./ManualsSkeleton";
+import { PaintSessionsPanel } from "./PaintSessionsPanel";
+import { PaintSessionsSkeleton } from "./PaintSessionsSkeleton";
 import { PaintsPanel } from "./PaintsPanel";
 import { PaintsSkeleton } from "./PaintsSkeleton";
 import { ReferencesPanel } from "./ReferencesPanel";
-import { UpgradesPanel } from "./UpgradesPanel";
-import { UpgradesSkeleton } from "./UpgradesSkeleton";
 
 /**
  * A kit's detail page (`KitDetailPage`, at `/kits/[id]` or `/wishlist/[id]`) —
  * docs/PLAN.md §6 Phase 4a, the app's first detail route.
  * The one query every other panel on this page needs (the kit row itself)
- * sits here; Manuals, Paints and Upgrades need queries of their own, so each
+ * sits here; Manuals, Paints and Paint sessions need queries of their own, so each
  * gets its own nested <Suspense>+<BenchError> rather than waiting on this one
  * (docs/PERFORMANCE.md §5) — a slow paint-requirements query never holds up
  * the identity, status or purchase panels.
  *
- * Upgrades goes last of the three deliberately. Manuals and Paints are the
- * kit's own facts; Upgrades is what a model found on the web (§5.4), and it
- * reads better as the thing you scroll down to than as something competing
- * with the paint list for the top of the column.
+ * Paint sessions goes last of the three: it's the longest by far, and the
+ * order is the order they're used in — get the manual, get the paints, paint.
  *
  * Every status renders here, wishlist included — a kit is the same object
  * before and after you buy it (§3.3), and a manual, a paint check against the
- * shelf and the upgrades on offer are all worth having before buying. What differs is
+ * shelf and the painting ahead are all worth having before buying. What differs is
  * status-shaped: the breadcrumb leads back to the list the kit is on, the
  * stepper grows a Wishlist step while the kit is still on it, and
  * "Purchase & dates" stays hidden until it's bought.
@@ -106,9 +104,9 @@ export async function KitDetailSection({
                 <PaintsPanel kitId={kit.id} />
               </Suspense>
             </BenchError>
-            <BenchError label="Upgrades">
-              <Suspense fallback={<UpgradesSkeleton />}>
-                <UpgradesPanel kitId={kit.id} />
+            <BenchError label="Paint sessions">
+              <Suspense fallback={<PaintSessionsSkeleton />}>
+                <PaintSessionsPanel kitId={kit.id} />
               </Suspense>
             </BenchError>
           </div>

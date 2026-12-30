@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useTransition } from "react";
 
-import { deleteManual } from "@/app/(bench)/kits/actions";
+import { deleteManual, startPaintSessions } from "@/app/(bench)/kits/actions";
 import { CheckIcon, ExternalLinkIcon, FileIcon, TrashIcon } from "@/components/icons";
 import styles from "@/components/kits/Kits.module.css";
 import type { KitManualRow } from "@/db/repositories/kit-manuals";
@@ -45,6 +45,13 @@ export function ManualRow({
     setExtractError(null);
     startExtract(async () => {
       try {
+        // Started first and not waited for: it reads the whole manual on the
+        // server while this reads the paint chart. Its own panel shows how it
+        // goes, so a failure to start must not stop the paint list.
+        await startPaintSessions(manual.id, kitId, false).then(
+          () => router.refresh(),
+          (error: unknown) => console.error("[paint-sessions] couldn't start:", error),
+        );
         const res = await fetch("/api/kits/extract", {
           method: "POST",
           headers: { "Content-Type": "application/json" },

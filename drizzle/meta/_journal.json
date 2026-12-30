@@ -71,6 +71,20 @@
       "when": 1791993895429,
       "tag": "0009_upgrades_replace_research",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1798642240754,
+      "tag": "0010_paint_guides",
+      "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1798642953441,
+      "tag": "0011_drop_research",
+      "breakpoints": true
     }
   ]
 }

@@ -34,12 +34,12 @@ already on the shelf, what to buy on the next shop run, and a wishlist
 glance — all read-only, all derived from what the earlier phases already
 store.
 
-Most recently the kit page's Upgrades and References. Every kit added — to the
-wishlist or the stash, searched or typed in — starts a background web search
-for the aftermarket parts made for that exact kit: detail-up sets, photo-etch,
-decal sheets, wheels. Each part carries the sites that list it, and the panel
-shows what the search cost (`docs/PLAN.md` §5). References are free search
-links — build videos, and photos of the real thing chosen by what the kit is.
+Most recently the kit page's Paint sessions and References. Extracting a
+manual's paint list also reads the whole manual in the background and regroups
+it by colour: for each paint, every part that takes it, the step it's in, how
+much is covered and what to brush on afterwards (`docs/PLAN.md` §5.5).
+References are free search links — build videos, and photos of the real thing
+chosen by what the kit is.
 
 Next is Phase 8, the build log — a per-kit dated journal with photos, to be
 detailed when we get there.

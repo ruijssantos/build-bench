@@ -4,8 +4,8 @@ import { updateTag } from "next/cache";
 import { redirect } from "next/navigation";
 import { after } from "next/server";
 
-import { createKitManual, deleteKitManual } from "@/db/repositories/kit-manuals";
-import { createUpgradesJob, getLatestUpgradesJob, setUpgradesJobStage } from "@/db/repositories/kit-upgrades";
+import { createKitManual, deleteKitManual, findKitManualById } from "@/db/repositories/kit-manuals";
+import { claimPaintGuideRun, findPaintGuide } from "@/db/repositories/kit-paint-guides";
 import {
   dismissPaintRequirement,
   KIT_REQUIREMENTS_TAG,
@@ -35,10 +35,9 @@ import {
   type StashStatus,
 } from "@/domain/kit";
 import type { KitCandidate } from "@/domain/kit-candidate";
-import { upgradesJobState } from "@/domain/kit-upgrades";
 import { deleteBoxArt, isStoredBlobUrl, saveBoxArt } from "@/lib/box-art";
-import { runUpgradesResearch } from "@/lib/kit-upgrades-research";
 import { readText } from "@/lib/form-text";
+import { runPaintSessions } from "@/lib/paint-sessions-run";
 import type { Result } from "@/lib/result";
 
 /**
@@ -126,7 +125,6 @@ export async function saveKitCandidate(input: KitCandidate, status: KitStatus): 
   if (artSources.some(Boolean)) {
     after(() => storeArtAfterResponse(id, artSources));
   }
-  await searchUpgradesAfterResponse(id, [brand, kitNumber, name].filter(Boolean).join(" "));
 
   return { ok: true };
 }
@@ -165,26 +163,6 @@ async function storeArtAfterResponse(id: number, sources: Array<string | null>):
 
   updateTag(KIT_TAG);
   updateTag(kitTag(id));
-}
-
-/**
- * Every added kit gets an upgrades search — the owner's call, on condition
- * that its cost is measured (it is: `research_job.usage`, the panel's caveat
- * line, and one log line per run).
- *
- * The job row is written now, before the response, so the kit page shows
- * "Finding upgrades…" from its very first render; the search itself runs in
- * `after()`, inside the 300s the bench layout's `maxDuration` grants. A failed
- * insert costs the search, never the add: the kit is saved, and its page
- * offers "Find upgrades" by hand.
- */
-async function searchUpgradesAfterResponse(kitId: number, query: string): Promise<void> {
-  try {
-    const jobId = await createUpgradesJob(kitId, query);
-    after(() => runUpgradesResearch(jobId, kitId));
-  } catch (error) {
-    console.error(`[kits/actions] couldn't queue the upgrades search for kit ${kitId}:`, error);
-  }
 }
 
 export interface AddManualKitInput {
@@ -251,7 +229,6 @@ export async function addManualKit(input: AddManualKitInput, status: KitStatus):
       after(() => storeArtAfterResponse(id, sources));
     }
   }
-  await searchUpgradesAfterResponse(id, [brand, kitNumber, name].filter(Boolean).join(" "));
 
   return { ok: true };
 }
@@ -602,37 +579,32 @@ export async function dismissUnresolvedPaint(kitId: number, rawLabel: string): P
 }
 
 // ---------------------------------------------------------------------------
-// Upgrades
+// Paint sessions
 // ---------------------------------------------------------------------------
 
 /**
- * The kit page's "Find upgrades" / "Search again" / "Try again".
+ * Starts a manual's paint sessions — docs/PLAN.md §5.5. Called alongside every
+ * paint list extraction, and by the Paint sessions panel's own button.
  *
- * Refuses while a search is already running — two at once would pay twice
- * for one answer. After a failure whose stage B is already paid for, resumes
- * that job at stage C instead of starting over (§5.1). Either way the run
- * happens in `after()`; the caller refreshes to pick up the running state.
+ * Extraction passes `rebuild: false`: re-running the cheap five-page paint
+ * list shouldn't also re-buy a whole-manual read that already worked. The
+ * panel's button passes true. Either way a run already going is left alone.
+ *
+ * Returns as soon as the row says "running"; the reading happens in `after()`.
  */
-export async function searchKitUpgrades(kitId: number): Promise<KitResult> {
-  if (!Number.isInteger(kitId)) return { ok: false, error: "Unknown kit." };
+export async function startPaintSessions(
+  manualId: number,
+  kitId: number,
+  rebuild: boolean,
+): Promise<Result<{ started: boolean }>> {
+  if (!Number.isInteger(manualId) || !Number.isInteger(kitId)) return { ok: false, error: "Unknown manual." };
 
-  const kit = await findKitById(kitId);
-  if (!kit) return { ok: false, error: "That kit is no longer here." };
+  const manual = await findKitManualById(manualId, kitId);
+  if (!manual) return { ok: false, error: "That manual is no longer on this kit." };
 
-  const job = await getLatestUpgradesJob(kitId);
-  const state = upgradesJobState(job, new Date());
+  if (rebuild !== true && (await findPaintGuide(manualId, kitId))?.guide) return { ok: true, started: false };
 
-  if (state.state === "running") {
-    return { ok: false, error: "Already searching — the list shows here when it's done." };
-  }
-
-  if (job && state.state === "failed" && state.canResume) {
-    await setUpgradesJobStage(job.id, "extract");
-    after(() => runUpgradesResearch(job.id, kitId, true));
-    return { ok: true };
-  }
-
-  const jobId = await createUpgradesJob(kitId, [kit.brand, kit.kitNumber, kit.name].filter(Boolean).join(" "));
-  after(() => runUpgradesResearch(jobId, kitId));
-  return { ok: true };
+  const started = await claimPaintGuideRun(manualId, kitId);
+  if (started) after(() => runPaintSessions(manualId, kitId));
+  return { ok: true, started };
 }

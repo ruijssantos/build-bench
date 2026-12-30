@@ -90,7 +90,7 @@ export function foreignCodeInLabel(rawLabel: string): string | null {
  * answers, nothing asked it the question. So the code is recovered from the
  * label too, and the two are tried in order.
  */
-function resolveCode(rawLabel: string, codeGuess: string | null | undefined): string | null {
+export function resolvePaintCode(rawLabel: string, codeGuess: string | null | undefined): string | null {
   for (const candidate of [codeGuess, CODE_IN_TEXT.exec(rawLabel)?.[0]]) {
     if (!candidate) continue;
     const paint = getCataloguePaint(candidate);
@@ -122,7 +122,7 @@ function normalizeExtractedPaint(
 
   return {
     rawLabel,
-    paintCode: resolveCode(rawLabel, raw.codeGuess),
+    paintCode: resolvePaintCode(rawLabel, raw.codeGuess),
   };
 }
 

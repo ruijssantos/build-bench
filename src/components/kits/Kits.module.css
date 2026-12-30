@@ -1058,10 +1058,9 @@
   color: var(--muted-2);
 }
 
-/* Same fix, same reason as `.claimSource` above: `ui.textBtn` alone renders
-   a 43 x 13px target, which is a miss waiting to happen on a phone. Padding
-   takes it to ~37px and the matching negative margin hands the space back, so
-   the row spacing is unchanged. Overlapping the suggestion above it is
+/* `ui.textBtn` alone renders a 43 x 13px target, which is a miss waiting to
+   happen on a phone. Padding takes it to ~37px and the matching negative
+   margin hands the space back, so the row spacing is unchanged. Overlapping the suggestion above it is
    harmless — that text isn't interactive. */
 /* `.dismissRow >` outranks `ui.textBtn`'s own `padding: 0` by specificity,
    not by which stylesheet the bundler happens to emit last. */
@@ -1072,75 +1071,148 @@
 
 /* Sets the action apart from the suggestions it sits under — they are things
    to read, this is a thing to do. The gap has to clear `.dismissAction`'s own
-   -12px, so the number here is larger than the space it buys.
-
-   The upgrades panel's action row shares it for the same reason: it sits
-   under a list of things to read. Its own class rather than a change to
-   `.manualActions`, which a manual row also uses where there's no such need. */
+   -12px, so the number here is larger than the space it buys. The
+   paint sessions' action row shares it: it sits under tables of things to
+   read. */
 .dismissRow,
-.upgradesActions {
+.sessionActions {
   margin-top: 16px;
 }
 
-/* ----------------------------------------------------------------- upgrades */
+/* ---- paint sessions ---- */
 
-/* The standing caveat above the list — docs/PLAN.md §5.4. Deliberately not
-   an info panel or a callout box: this is the frame the whole panel is read
-   through, not a notice to dismiss, and a bordered box would invite exactly
-   the "seen it, ignore it" reflex the rule exists to prevent. */
-.upgradesCaveat,
-.upgradeAdds {
-  margin: 0;
+.sessionManual + .sessionManual {
+  margin-top: 18px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+}
+
+.session {
+  margin-top: 22px;
+}
+
+.sessionTitle {
+  margin: 0 0 8px;
+  font-size: var(--text-md);
+  font-weight: 700;
+  color: var(--ink);
+}
+
+/* Also the colour cell of the Small colours table, at the table's own size. */
+.sessionPaint {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 7px;
+  color: inherit;
+  text-decoration: none;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  a.sessionPaint:hover {
+    color: var(--accent);
+  }
+}
+
+a.sessionPaint:active {
+  color: var(--accent);
+}
+
+.sessionPrintedAs {
+  font-size: var(--text-xs);
+  font-weight: 400;
+  color: var(--muted);
+}
+
+.sessionNote {
+  margin: 0 0 8px;
   font-size: var(--text-sm);
   line-height: 1.5;
   color: var(--muted);
 }
 
-.claimMeta {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-  margin-top: 5px;
+/* Fixed layout with shared widths, so every colour's columns line up down the
+   page. Four columns on a phone, wrapping rather than scrolling: this is read
+   one-handed at the bench. */
+.sessionTable {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+  font-size: var(--text-sm);
+  line-height: 1.4;
+  color: var(--ink-soft);
 }
 
-.claimTag {
-  font-size: var(--text-2xs);
-  font-weight: 700;
-  color: var(--muted-2);
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-}
-
-/* The source link is the load-bearing element of this whole feature (§5.4) —
-   it reads as a link, at the same weight as the claim's own tag, never as an
-   afterthought tucked behind an icon.
-
-   The padding/negative-margin pair is the same trick `.iconButton` uses for
-   the same reason: measured on a phone, an 11px line of text is a 13px tap
-   target, and this is the one thing on the panel a person actually needs to
-   hit. The padding takes it to ~37px; the matching negative margin gives the
-   space back to the layout, so a bigger target costs no extra scrolling
-   through a dozen parts. Overlapping the text above it is harmless — that
-   text isn't interactive. */
-.claimSource {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  padding: 12px 6px;
-  margin: -12px -6px;
+.sessionTable th {
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--line-strong);
+  text-align: left;
   font-size: var(--text-xs);
   font-weight: 600;
-  color: var(--accent);
-  text-decoration: none;
+  color: var(--muted);
 }
 
-@media (hover: hover) and (pointer: fine) {
-  .claimSource:hover {
-    text-decoration: underline;
-  }
+.sessionTable td {
+  padding: 8px;
+  border-bottom: 1px solid var(--card-sunken);
+  vertical-align: top;
+  overflow-wrap: break-word;
 }
 
-.claimSource:active {
-  text-decoration: underline;
+.sessionTable th:first-child,
+.sessionTable td:first-child {
+  padding-left: 0;
+}
+
+.sessionTable strong {
+  color: var(--ink);
+}
+
+.sessionTable th:nth-child(1) {
+  width: 32%;
+}
+
+.sessionTable th:nth-child(2) {
+  width: 15%;
+}
+
+.sessionTable th:nth-child(3) {
+  width: 22%;
+}
+
+.sessionTableMix th:nth-child(1),
+.sessionTableMix th:nth-child(2) {
+  width: 31%;
+}
+
+.sessionTableMix th:nth-child(3) {
+  width: 15%;
+}
+
+.sessionTableSmall th:nth-child(1) {
+  width: 36%;
+}
+
+.sessionTableSmall th:nth-child(2) {
+  width: auto;
+}
+
+.sessionTableSmall th:nth-child(3) {
+  width: 16%;
+}
+
+.sessionTableBare th:nth-child(1) {
+  width: auto;
+}
+
+.sessionTableBare th:nth-child(2) {
+  width: 16%;
+}
+
+.sessionCode {
+  white-space: nowrap;
+}
+
+.sessionAside {
+  display: block;
+  color: var(--muted);
 }

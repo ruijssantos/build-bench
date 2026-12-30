@@ -25,9 +25,7 @@ import type { Result } from "@/lib/result";
  * submit-triggered from the client, never per-keystroke.
  *
  * One request, one model call (plus the occasional `pause_turn` resume
- * below) — no `research_job` row. That table exists for the multi-stage
- * pipeline stages B and C land in Phase 6; stage A is a single call with
- * nothing to accumulate between requests.
+ * below), with nothing to accumulate between requests.
  */
 
 /**

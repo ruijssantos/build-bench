@@ -9,8 +9,10 @@ import {
   serial,
   text,
   timestamp,
-  uuid,
+  uniqueIndex,
 } from "drizzle-orm/pg-core";
+
+import type { GuideUsage, PaintGuide } from "@/domain/paint-sessions";
 
 /**
  * Schema — docs/PLAN.md §3.
@@ -158,53 +160,33 @@ export const kitManual = pgTable("kit_manual", {
   uploadedAt: timestamp("uploaded_at", { withTimezone: true }).defaultNow(),
 });
 
-export const researchJob = pgTable(
-  "research_job",
+/**
+ * One manual's paint sessions — `domain/paint-sessions.ts`, docs/PLAN.md §5.5.
+ * One row per manual, holding the last good guide *and* the latest run's
+ * state, so a rebuild that fails doesn't cost the guide it was replacing.
+ */
+export const kitPaintGuide = pgTable(
+  "kit_paint_guide",
   {
-    // drives the staged pipeline — §5.1
-    id: uuid("id").primaryKey().defaultRandom(),
-    kitId: integer("kit_id").references(() => kit.id), // nullable: research before buying
-    query: text("query"),
-    stage: text("stage"), // investigate | extract (running) | done | failed
-    stageStatus: jsonb("stage_status").$type<
-      Record<string, { ok: boolean; error?: string; durationMs?: number; tokens?: number }>
-    >(),
-    partial: jsonb("partial").$type<Record<string, unknown>>(), // accumulated result between stages
-    error: text("error"),
-    /** Every call this job made, summed as it goes — including the ones that
-     * failed, which `kit_research.usage` never sees. The cost of a run that
-     * produced nothing is still a cost (§7). */
-    usage: jsonb("usage").$type<Record<string, number>>(),
-    startedAt: timestamp("started_at", { withTimezone: true }).defaultNow(),
-    updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow(),
-  },
-  (table) => [index("research_job_kit_idx").on(table.kitId)],
-);
-
-export const kitResearch = pgTable(
-  "kit_research",
-  {
-    // the finished, cached result
     id: serial("id").primaryKey(),
-    kitId: integer("kit_id").references(() => kit.id),
-    jobId: uuid("job_id")
+    kitId: integer("kit_id")
       .notNull()
-      .references(() => researchJob.id),
-    /** The parts made for this kit — `KitUpgrade` in `domain/kit-upgrades.ts`.
-     * The table keeps its name from when it held difficulty, fit issues and
-     * tips (dropped in 0009); renaming it buys nothing but a riskier migration. */
-    upgrades: jsonb("upgrades").$type<
-      Array<{ maker: string | null; name: string; code: string | null; kind: string; adds: string | null; sourceUrls: string[] }>
-    >(),
-    sources: jsonb("sources").$type<string[]>(),
-    modelUsed: text("model_used"),
-    /** What the run that produced this cost — `RunUsage`, both stages and any
-     * retries summed. Raw counts, not dollars, so a price change re-prices
-     * history rather than leaving it frozen at an old rate. */
-    usage: jsonb("usage").$type<Record<string, number>>(),
-    researchedAt: timestamp("researched_at", { withTimezone: true }).defaultNow(),
+      .references(() => kit.id),
+    manualId: integer("manual_id")
+      .notNull()
+      .references(() => kitManual.id),
+    status: text("status").notNull(), // running | done | failed
+    error: text("error"),
+    guide: jsonb("guide").$type<PaintGuide>(),
+    usage: jsonb("usage").$type<GuideUsage>(), // what the run behind `guide` was billed for
+    startedAt: timestamp("started_at", { withTimezone: true }).notNull(),
+    builtAt: timestamp("built_at", { withTimezone: true }),
   },
-  (table) => [index("kit_research_kit_idx").on(table.kitId)],
+  // Unique: starting a run is an upsert on this, which is what stops two at once.
+  (table) => [
+    uniqueIndex("kit_paint_guide_manual_idx").on(table.manualId),
+    index("kit_paint_guide_kit_idx").on(table.kitId),
+  ],
 );
 
 export const kitPaintRequirement = pgTable("kit_paint_requirement", {
