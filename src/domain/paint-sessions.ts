@@ -210,6 +210,15 @@ export function coverageLabel(row: PaintApplication): string {
   return row.area ? `${COVERAGE_LABEL[row.coverage]} (${row.area})` : COVERAGE_LABEL[row.coverage];
 }
 
+/** "2 full · 1 detail" — enough, on a closed session, to tell a spray
+ * session from a few touches with a brush. */
+export function coverageSummary(rows: PaintApplication[]): string {
+  return COVERAGES.map((coverage) => ({ coverage, count: rows.filter((row) => row.coverage === coverage).length }))
+    .filter(({ count }) => count > 0)
+    .map(({ coverage, count }) => `${count} ${coverage}`)
+    .join(" · ");
+}
+
 /** Splits "Damper bodies on C10, C11" so the part numbers can be set bold —
  * they're what you look for on the sprue. A paint code never matches: those
  * carry a hyphen. */

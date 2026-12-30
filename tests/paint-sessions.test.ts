@@ -3,6 +3,7 @@ import { describe, test } from "node:test";
 
 import {
   coverageLabel,
+  coverageSummary,
   describeSession,
   GUIDE_STALLED_AFTER_MS,
   guideRunState,
@@ -117,6 +118,13 @@ describe("display", () => {
   test("coverage names the area when there is one", () => {
     assert.equal(coverageLabel({ part: "B6", step: "21", coverage: "base", area: "outer face" }), "Base (outer face)");
     assert.equal(coverageLabel({ part: "B6", step: "21", coverage: "base", area: null }), "Base");
+  });
+
+  test("a closed session counts its rows by coverage, biggest first", () => {
+    const { sessions } = guide({
+      sessions: [session("X-7 Red", [row("A1", "1", "detail"), row("A2", "2", "full"), row("A3", "3", "full")])],
+    });
+    assert.equal(coverageSummary(sessions[0]!.rows), "2 full · 1 detail");
   });
 
   test("part numbers are picked out, paint codes aren't", () => {
