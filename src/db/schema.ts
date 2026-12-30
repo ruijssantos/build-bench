@@ -9,8 +9,11 @@ import {
   serial,
   text,
   timestamp,
+  uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core";
+
+import type { GuideUsage, PaintGuide } from "@/domain/paint-sessions";
 
 /**
  * Schema — docs/PLAN.md §3.
@@ -158,6 +161,41 @@ export const kitManual = pgTable("kit_manual", {
   uploadedAt: timestamp("uploaded_at", { withTimezone: true }).defaultNow(),
 });
 
+/**
+ * One manual's paint sessions — `domain/paint-sessions.ts`, docs/PLAN.md §5.5.
+ * One row per manual, holding the last good guide *and* the latest run's
+ * state, so a rebuild that fails doesn't cost the guide it was replacing.
+ */
+export const kitPaintGuide = pgTable(
+  "kit_paint_guide",
+  {
+    id: serial("id").primaryKey(),
+    kitId: integer("kit_id")
+      .notNull()
+      .references(() => kit.id),
+    manualId: integer("manual_id")
+      .notNull()
+      .references(() => kitManual.id),
+    status: text("status").notNull(), // running | done | failed
+    error: text("error"),
+    guide: jsonb("guide").$type<PaintGuide>(),
+    usage: jsonb("usage").$type<GuideUsage>(), // what the run behind `guide` was billed for
+    startedAt: timestamp("started_at", { withTimezone: true }).notNull(),
+    builtAt: timestamp("built_at", { withTimezone: true }),
+  },
+  // Unique: starting a run is an upsert on this, which is what stops two at once.
+  (table) => [
+    uniqueIndex("kit_paint_guide_manual_idx").on(table.manualId),
+    index("kit_paint_guide_kit_idx").on(table.kitId),
+  ],
+);
+
+/**
+ * `research_job` and `kit_research` are retired: they held the Upgrades
+ * search, which paint sessions replaced. Nothing writes or reads them; they
+ * stay because dropping them deletes results that were paid for, which is the
+ * owner's call. `deleteKit` still clears a kit's rows — both reference `kit`.
+ */
 export const researchJob = pgTable(
   "research_job",
   {
@@ -190,7 +228,7 @@ export const kitResearch = pgTable(
     jobId: uuid("job_id")
       .notNull()
       .references(() => researchJob.id),
-    /** The parts made for this kit — `KitUpgrade` in `domain/kit-upgrades.ts`.
+    /** The parts made for this kit.
      * The table keeps its name from when it held difficulty, fit issues and
      * tips (dropped in 0009); renaming it buys nothing but a riskier migration. */
     upgrades: jsonb("upgrades").$type<

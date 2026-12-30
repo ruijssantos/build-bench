@@ -109,8 +109,8 @@ export function logAnthropicError(scope: string, error: unknown): void {
  * Did a web search or web fetch fail inside an otherwise-successful response?
  *
  * Server-tool errors never throw: they arrive as HTTP 200 with an error object
- * where a result list belongs (docs/PLAN.md §5.2). The kit search and the
- * upgrades search use this to pick between "the search broke" and "the model
+ * where a result list belongs (docs/PLAN.md §5.2). The kit search
+ * uses this to pick between "the search broke" and "the model
  * answered oddly", which are different things to tell someone.
  *
  * Recursive, and that is the whole point. Both routes originally scanned only
@@ -118,7 +118,7 @@ export function logAnthropicError(scope: string, error: unknown): void {
  * shape and wrong in practice: `web_search_20260209` and `web_fetch_20260209`
  * default to running inside code execution ("dynamic filtering"), and their
  * result blocks then nest inside a code execution result where a top-level
- * scan never finds them. The research route that preceded the upgrades search hit that hard enough
+ * scan never finds them. The retired kit research route hit that hard enough
  * to lose two paid runs (§7); the same dead check sat unnoticed in
  * `/api/kits/resolve`, whose flag simply never fired. Walking for the error
  * shape works under either setting, so neither route has to care which one it

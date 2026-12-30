@@ -1192,3 +1192,14 @@ reflow under the pointer.
   quantity alone.
 - The re-render does the rest — Owned, the shop run, the Stash counts and the Paints screen
   all read the shelf, so nothing else needs telling.
+
+## Paint sessions replace Upgrades
+
+The owner wasn't using the Upgrades panel, and had been keeping a hand-made document per kit
+instead: the manual's parts regrouped by paint. The panel now makes that (`PLAN.md` §5.5), and
+the aftermarket search that ran on every added kit is gone with the panel that showed it.
+
+- `research_job` and `kit_research` were left in place. Dropping them deletes paid-for results.
+- Testing this end to end showed that `/api/kits/extract` expired its cache tags with
+  `revalidateTag(tag, "max")`, which serves the stale copy once more. The client refreshes once,
+  so a finished paint list could fail to appear until the next visit. It's `{ expire: 0 }` now.

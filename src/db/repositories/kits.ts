@@ -3,7 +3,7 @@ import { cacheLife, cacheTag } from "next/cache";
 import { connection } from "next/server";
 
 import { db } from "@/db/client";
-import { kit, kitManual, kitPaintRequirement, kitResearch, researchJob } from "@/db/schema";
+import { kit, kitManual, kitPaintGuide, kitPaintRequirement, kitResearch, researchJob } from "@/db/schema";
 import type { KitCategory, KitStatus } from "@/domain/kit";
 
 /**
@@ -242,6 +242,7 @@ export async function deleteKit(
   await db.delete(kitPaintRequirement).where(eq(kitPaintRequirement.kitId, id));
   await db.delete(kitResearch).where(eq(kitResearch.kitId, id));
   await db.delete(researchJob).where(eq(researchJob.kitId, id));
+  await db.delete(kitPaintGuide).where(eq(kitPaintGuide.kitId, id));
   const removedManuals = await db
     .delete(kitManual)
     .where(eq(kitManual.kitId, id))
