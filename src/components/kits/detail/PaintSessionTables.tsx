@@ -7,17 +7,21 @@ import {
   coverageLabel,
   coverageSummary,
   describeSession,
+  groupByOwnedJar,
+  movedCodes,
   splitPartNumbers,
   splitSmallColours,
   type PaintGuide,
-  type PaintSession,
+  type ShelfSession,
+  type ShelfSessionRow,
 } from "@/domain/paint-sessions";
 
 /** A guide as tables: one per colour, then mixes, the small colours in a
  * single sitting, and what stays bare metal. All closed to begin with: a full
- * guide is several screens long, and only one colour is in the cup at a time. */
-export function PaintSessionTables({ guide }: { guide: PaintGuide }) {
-  const { main, small } = splitSmallColours(guide.sessions);
+ * guide is several screens long, and only one colour is in the cup at a time.
+ * Paints covered by a jar on the shelf are grouped under that jar. */
+export function PaintSessionTables({ guide, ownedCodes }: { guide: PaintGuide; ownedCodes: ReadonlySet<string> }) {
+  const { main, small } = splitSmallColours(groupByOwnedJar(guide.sessions, ownedCodes));
 
   return (
     <>
@@ -30,7 +34,10 @@ export function PaintSessionTables({ guide }: { guide: PaintGuide }) {
           paintCode={session.paintCode}
           columns={["Part", "Step", "Coverage", "Then brush"]}
           rows={session.rows.map((row) => [
-            <PartText key="part" part={row.part} />,
+            <span key="part">
+              <PartText part={row.part} />
+              <MovedFrom row={row} />
+            </span>,
             row.step,
             coverageLabel(row),
             row.thenBrush === null ? null : <PaintText key="then" text={row.thenBrush} />,
@@ -68,6 +75,7 @@ export function PaintSessionTables({ guide }: { guide: PaintGuide }) {
               <span key="part">
                 <PartText part={row.part} />
                 {row.area ? ` (${row.area})` : null}
+                <MovedFrom row={row} />
                 {row.thenBrush ? (
                   <span className={styles.sessionAside}>
                     <PaintText text={row.thenBrush} />
@@ -156,17 +164,30 @@ function SessionTable({
 }
 
 /** The bottle to load. Not a link — it sits in the row you tap to open. */
-function SessionHeading({ session }: { session: PaintSession }) {
+function SessionHeading({ session }: { session: ShelfSession }) {
   const { title, hex, printedAs } = describeSession(session);
+  const moved = movedCodes(session);
+  const every = session.rows.every((row) => row.movedFrom);
+  // Codes alone when parts moved in: each row says which of them it was.
+  const aside = moved.length > 0 ? `${every ? "for" : "also for"} ${moved.join(", ")}` : printedAs && `printed as ${printedAs}`;
   return (
     <span className={styles.sessionPaint}>
       <span className={styles.paintDot} style={{ background: hex }} aria-hidden="true" />
       <span>
         {title}
-        {printedAs ? <span className={styles.sessionPrintedAs}> printed as {printedAs}</span> : null}
+        {aside ? <span className={styles.sessionPrintedAs}> {aside}</span> : null}
       </span>
     </span>
   );
+}
+
+/** What the manual calls for on this part, when that isn't the jar in hand. */
+function MovedFrom({ row }: { row: ShelfSessionRow }) {
+  return row.movedFrom ? (
+    <span className={styles.sessionAside}>
+      <PaintText text={`${row.movedFrom} in the manual`} />
+    </span>
+  ) : null;
 }
 
 /** Keeps "X-18" on one line — in a phone's narrow columns the browser would

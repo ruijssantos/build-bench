@@ -3,8 +3,10 @@ import { connection } from "next/server";
 import styles from "@/components/kits/Kits.module.css";
 import { listKitManuals, type KitManualRow } from "@/db/repositories/kit-manuals";
 import { listKitPaintGuides, type PaintGuideRow } from "@/db/repositories/kit-paint-guides";
+import { listShelfPaintCodes } from "@/db/repositories/inventory";
 import { formatTimestampDate } from "@/domain/dates";
-import { formatGuideCost, guideRunState, isEmptyGuide } from "@/domain/paint-sessions";
+import { codesToCheckOnShelf } from "@/domain/kit-paints";
+import { codesInSessions, formatGuideCost, guideRunState, isEmptyGuide } from "@/domain/paint-sessions";
 import page from "@/styles/page.module.css";
 import ui from "@/styles/ui.module.css";
 
@@ -23,6 +25,8 @@ import { PaintSessionTables } from "./PaintSessionTables";
 export async function PaintSessionsPanel({ kitId }: { kitId: number }) {
   await connection();
   const [manuals, guides] = await Promise.all([listKitManuals(kitId), listKitPaintGuides(kitId)]);
+  const codes = codesInSessions(guides.flatMap((row) => row.guide?.sessions ?? []));
+  const shelf = await listShelfPaintCodes(codesToCheckOnShelf(codes));
   const now = new Date();
 
   return (
@@ -40,6 +44,7 @@ export async function PaintSessionsPanel({ kitId }: { kitId: number }) {
               manual={manual}
               row={guides.find((guide) => guide.manualId === manual.id)}
               showName={manuals.length > 1}
+              ownedCodes={shelf.owned}
               now={now}
             />
           ))
@@ -53,11 +58,13 @@ function ManualSessions({
   manual,
   row,
   showName,
+  ownedCodes,
   now,
 }: {
   manual: KitManualRow;
   row: PaintGuideRow | undefined;
   showName: boolean;
+  ownedCodes: ReadonlySet<string>;
   now: Date;
 }) {
   const run = guideRunState(row, now);
@@ -76,7 +83,7 @@ function ManualSessions({
               One session per colour. <strong>Base</strong>: spray the whole part, then brush its other colours.{" "}
               <strong>Detail</strong>: brush or mask a small area only.
             </p>
-            <PaintSessionTables guide={guide} />
+            <PaintSessionTables guide={guide} ownedCodes={ownedCodes} />
           </>
         )
       ) : run.state === "idle" ? (

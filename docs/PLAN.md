@@ -879,6 +879,10 @@ into one brush sitting, and what stays bare metal. Each is collapsed until tappe
   rebuild keeps the old guide. The claim is a single upsert, so two tabs can't pay twice.
 - **Codes are resolved in code**, by the paint list's own `resolvePaintCode`, and callouts that
   come out as the same bottle merge into one session.
+- **Grouped by the jar you'll open.** An LP or TS paint you don't own joins the session of the
+  X/XF jar that covers it, by the Equivalents bucket's own rule (`ownedStandIn`). Decided on
+  read (`groupByOwnedJar`), so the stored guide keeps what the manual printed, each moved part
+  says so, and the grouping follows the shelf without a paid re-run. Mixes are left as printed.
 - **Cost** is stored as token counts and shown under the guide. **Estimate before the first real
   run: ~$0.50–1.00 per manual** — re-baseline from the `[paint-sessions]` log lines.
 
