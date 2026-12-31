@@ -2,6 +2,7 @@ import { z } from "zod";
 
 import { getCataloguePaint } from "@/catalogue/paints";
 import { resolvePaintCode } from "@/domain/kit-paint-extraction";
+import { ownedStandIn } from "@/domain/kit-paints";
 
 /**
  * Paint sessions — a manual's callouts turned inside out. docs/PLAN.md §5.5.
@@ -178,6 +179,96 @@ export function isEmptyGuide(guide: PaintGuide): boolean {
 }
 
 // ---------------------------------------------------------------------------
+// Against the shelf
+// ---------------------------------------------------------------------------
+
+export interface ShelfSessionRow extends SessionRow {
+  /** The code the manual prints, when this part was moved in from another
+   * paint's session; otherwise null. */
+  movedFrom: string | null;
+}
+
+/** A session as it's painted from your shelf, rather than as printed. */
+export interface ShelfSession extends PaintSession {
+  rows: ShelfSessionRow[];
+}
+
+const LACQUER_OR_SPRAY = /\b(?:LP|TS)-\d+\b/g;
+
+/** Every paint a guide's sessions name, for the shelf lookup
+ * `groupByOwnedJar` needs (by way of `codesToCheckOnShelf`). */
+export function codesInSessions(sessions: PaintSession[]): string[] {
+  return [
+    ...new Set(
+      sessions.flatMap((session) => [
+        ...(session.paintCode ? [session.paintCode] : []),
+        ...session.rows.flatMap((row) => row.thenBrush?.match(LACQUER_OR_SPRAY) ?? []),
+      ]),
+    ),
+  ];
+}
+
+/** "LP-8 Pure Yellow (C)" → "X-8 (C)". The printed name goes with its code:
+ * "X-8 Pure Yellow" isn't a paint. */
+function nameOwnedJars(instruction: string, ownedCodes: ReadonlySet<string>): string {
+  let result = instruction;
+  for (const code of new Set(instruction.match(LACQUER_OR_SPRAY))) {
+    const jar = ownedStandIn(code, ownedCodes);
+    if (!jar) continue;
+    const name = getCataloguePaint(code)?.name.replace(/[^\w\s-]/g, "\\$&");
+    result = result.replace(new RegExp(`\\b${code}\\b${name ? `(?: ${name}\\b)?` : ""}`, "gi"), jar);
+  }
+  return result;
+}
+
+/**
+ * Sessions merged by the jar that will actually be opened: a TS-29 callout
+ * joins X-18 when X-18 is on the shelf and TS-29 isn't. Decided on read, like
+ * the Equivalents bucket, and never stored — the guide keeps what the manual
+ * printed, so buying the can splits the session out again with no re-run.
+ * Mixes are left alone: a formula is written for the paints it names.
+ */
+export function groupByOwnedJar(sessions: PaintSession[], ownedCodes: ReadonlySet<string>): ShelfSession[] {
+  const grouped = new Map<string, ShelfSession & { ownLabel: boolean }>();
+
+  for (const session of sessions) {
+    const jar = session.paintCode ? ownedStandIn(session.paintCode, ownedCodes) : null;
+    const paintCode = jar ?? session.paintCode;
+    const key = paintCode ?? session.label.toLowerCase();
+    const rows = session.rows.map((row) => ({
+      ...row,
+      thenBrush: row.thenBrush && nameOwnedJars(row.thenBrush, ownedCodes),
+      movedFrom: jar ? session.paintCode : null,
+    }));
+
+    const existing = grouped.get(key);
+    if (!existing) {
+      grouped.set(key, { paintCode, label: session.label, note: session.note, rows, ownLabel: !jar });
+      continue;
+    }
+    existing.rows.push(...rows);
+    existing.note = [existing.note, session.note].filter(Boolean).join(" ") || null;
+    // The jar's own callout names the session, whichever came first.
+    if (!jar && !existing.ownLabel) {
+      existing.label = session.label;
+      existing.ownLabel = true;
+    }
+  }
+
+  return [...grouped.values()].map(({ paintCode, label, note, rows }) => ({
+    paintCode,
+    label,
+    note,
+    rows: rows.sort(byCoverageThenStep),
+  }));
+}
+
+/** The other codes a session covers, for its heading: ["TS-29"]. */
+export function movedCodes(session: ShelfSession): string[] {
+  return [...new Set(session.rows.map((row) => row.movedFrom).filter(present))];
+}
+
+// ---------------------------------------------------------------------------
 // How it reads
 // ---------------------------------------------------------------------------
 
@@ -187,8 +278,8 @@ export function isEmptyGuide(guide: PaintGuide): boolean {
  * one brush sitting at the end. Anything sprayed keeps its own table, however
  * few parts it has: a body colour is often a single row.
  */
-export function splitSmallColours(sessions: PaintSession[]): { main: PaintSession[]; small: PaintSession[] } {
-  const isSmall = (session: PaintSession) => session.rows.every((row) => row.coverage === "detail");
+export function splitSmallColours<T extends PaintSession>(sessions: T[]): { main: T[]; small: T[] } {
+  const isSmall = (session: T) => session.rows.every((row) => row.coverage === "detail");
   return { main: sessions.filter((s) => !isSmall(s)), small: sessions.filter(isSmall) };
 }
 

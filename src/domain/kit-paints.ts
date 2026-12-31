@@ -85,6 +85,15 @@ function describe(code: string): { code: string; name: string; hex: string } {
   return { code, name: catalogue?.name ?? code, hex: catalogue?.hex ?? FALLBACK_HEX };
 }
 
+/** The owned X/XF jar that stands in for a paint you don't own, or null. The
+ * one rule behind both the Equivalents bucket and how Paint sessions group
+ * (`groupByOwnedJar`), so the two can't disagree on one page. */
+export function ownedStandIn(paintCode: string, ownedCodes: ReadonlySet<string>): string | null {
+  if (ownedCodes.has(paintCode)) return null;
+  const acrylic = acrylicTwin(paintCode);
+  return acrylic && ownedCodes.has(acrylic) ? acrylic : null;
+}
+
 /** Every code whose ownership `bucketPaintRequirements` needs to know: the
  * called-for codes, plus the acrylic twin of each LP/TS among them. A
  * caller that only checks the first set gets every one back as Missing. */
@@ -117,11 +126,11 @@ export function bucketPaintRequirements(
   for (const req of requirements) {
     if (req.paintCode) {
       const display = describe(req.paintCode);
-      const acrylic = acrylicTwin(req.paintCode);
+      const standIn = ownedStandIn(req.paintCode, ownedCodes);
       if (ownedCodes.has(req.paintCode)) {
         owned.set(req.paintCode, display);
-      } else if (acrylic && ownedCodes.has(acrylic)) {
-        equivalents.set(req.paintCode, { ...display, substitute: describe(acrylic) });
+      } else if (standIn) {
+        equivalents.set(req.paintCode, { ...display, substitute: describe(standIn) });
       } else {
         missing.set(req.paintCode, display);
       }

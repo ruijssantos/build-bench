@@ -1,13 +1,17 @@
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 
+import { codesToCheckOnShelf } from "@/domain/kit-paints";
 import {
+  codesInSessions,
   coverageLabel,
   coverageSummary,
   describeSession,
   GUIDE_STALLED_AFTER_MS,
+  groupByOwnedJar,
   guideRunState,
   isEmptyGuide,
+  movedCodes,
   normalizePaintSessions,
   splitPartNumbers,
   splitSmallColours,
@@ -85,6 +89,49 @@ describe("normalizePaintSessions", () => {
     assert.equal(result.mixes.length, 0);
     assert.equal(isEmptyGuide(result), false);
     assert.equal(isEmptyGuide(guide({})), true);
+  });
+});
+
+describe("groupByOwnedJar", () => {
+  const { sessions } = guide({
+    sessions: [
+      session("X-18 Semi Gloss Black", [row("A7", "14", "full"), row("D4", "18", "detail")]),
+      session("TS-29 / LP-5 Semi-gloss Black", [row("A9", "21", "full", { thenBrush: "Edge LP-8 Pure Yellow, face LP-70" })], "TS-29"),
+      session("LP-8 Pure Yellow", [row("Mirror", "19", "detail")]),
+    ],
+  });
+  const codes = (owned: string[]) => groupByOwnedJar(sessions, new Set(owned)).map((s) => s.paintCode);
+
+  test("a paint covered by a jar you own joins that jar's session", () => {
+    const [black] = groupByOwnedJar(sessions, new Set(["X-18", "X-8"]));
+    assert.equal(describeSession(black!).printedAs, null);
+    assert.deepEqual(movedCodes(black!), ["TS-29"]);
+    assert.deepEqual(black!.rows.map((r) => [r.part, r.movedFrom]), [["A7", null], ["A9", "TS-29"], ["D4", null]]);
+  });
+
+  test("the jar heads the session even when the manual never prints it", () => {
+    assert.deepEqual(codes(["X-18", "X-8"]), ["X-18", "X-8"]);
+  });
+
+  test("the printed paint keeps its session when you own it, or own neither", () => {
+    assert.deepEqual(codes(["X-18", "TS-29", "X-8", "LP-8"]), ["X-18", "TS-29", "LP-8"]);
+    assert.deepEqual(codes([]), ["X-18", "TS-29", "LP-8"]);
+  });
+
+  test("then-brush names the jar too, and leaves uncovered paints as printed", () => {
+    const [black] = groupByOwnedJar(sessions, new Set(["X-18", "X-8"]));
+    assert.equal(black!.rows[1]!.thenBrush, "Edge X-8, face LP-70");
+  });
+
+  test("the stored guide isn't changed", () => {
+    groupByOwnedJar(sessions, new Set(["X-18", "X-8"]));
+    assert.equal(sessions[0]!.rows.length, 2);
+    assert.match(sessions[1]!.rows[0]!.thenBrush!, /LP-8 Pure Yellow/);
+  });
+
+  test("the shelf is asked about paints only named in then-brush", () => {
+    const toCheck = codesToCheckOnShelf(codesInSessions(sessions.slice(0, 2)));
+    assert.ok(toCheck.includes("X-8") && toCheck.includes("X-18"));
   });
 });
 
